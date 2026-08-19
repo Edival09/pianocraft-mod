@@ -1,51 +1,51 @@
-# PianoCraft — contesto per Claude Code
+# PianoCraft — context for Claude Code
 
-## Cos'è il progetto
-PianoCraft è una sfida per un video YouTube: giocare a Minecraft usando **solo un pianoforte MIDI** come controller. Il sistema ha 3 parti indipendenti:
+## What the project is
+PianoCraft is a challenge for a YouTube video: play Minecraft using **only a MIDI piano** as the controller. The system has 3 independent parts:
 
-1. **Script Python** (`main.py` + `config.py`, già completo e funzionante) — legge l'input MIDI dal piano e lo traduce in eventi di tastiera/mouse a livello di sistema operativo via `pynput`/Quartz (macOS). Mappa ogni nota MIDI a un tasto fisso (vedi tabella sotto). Non ha alcun collegamento diretto col codice Java: comunica con Minecraft esclusivamente simulando input di sistema.
-2. **Resource pack** (`PianoCraft-ResourcePack.zip`, praticamente completo e funzionante) — logo "PIANOCRAFT" personalizzato, musica del menu sostituita, splash text custom, alcuni advancement rinominati via lang override, panorama del titolo personalizzato, e override del suono `entity.player.levelup` con un jingle custom (`arcade_bonus.ogg`) per il completamento obiettivi.
-3. **Mod Fabric** (`Pianocraft_v2`, **questa è la parte da continuare/debuggare**) — aggiunge feedback sonoro/visivo (suoni Note Block sui tasti premuti) e un sistema di "challenge" con 5 obiettivi da completare entro un tempo, con pannello HUD, timer, e schermata di vittoria.
+1. **Python script** (`main.py` + `config.py`, already complete and working) — reads MIDI input from the piano and translates it into OS-level keyboard/mouse events via `pynput`/Quartz (macOS). Maps every MIDI note to a fixed key (see table below). Has no direct link to the Java code: it communicates with Minecraft purely by simulating system input.
+2. **Resource pack** (`PianoCraft-ResourcePack.zip`, practically complete and working) — custom "PIANOCRAFT" logo, replaced menu music, custom splash text, some advancements renamed via lang overrides, custom title panorama, and an override of the `entity.player.levelup` sound with a custom jingle (`arcade_bonus.ogg`) for goal completions.
+3. **Fabric mod** (`Pianocraft_v2`, **this is the part to continue/debug**) — adds sound/visual feedback (Note Block sounds on key presses) and a "challenge" system with 5 goals to complete within a time limit, with an HUD panel, timer, and victory screen.
 
-## Versione e setup tecnico
-- **Minecraft 1.21.11**, **Fabric Loader 0.19.3**, **Yarn mappings 1.21.11+build.6** (scelta deliberata: è l'ultima versione prima che Minecraft passasse alle mappature ufficiali Mojang non offuscate, che avevano reso il lavoro molto più instabile su un progetto precedente per la 26.2 — vedi sezione "Storia" sotto)
-- **Java 21** richiesto (non 25, quello serviva solo per la versione precedente 26.2)
-- Progetto IntelliJ in `~/Documents/Pianocraft_v2`
-- Mod ID: `pianocraft_v2`, package: `com.davide.pianocraft_v2` (main) e `com.davide.pianocraft_v2.client` (client-only)
-- Mixins **attivati** nel progetto ma non ancora usati per nulla finora
-- Il file principale con tutta la logica è `Pianocraft_v2Client.java` (client entrypoint)
+## Version and technical setup
+- **Minecraft 1.21.11**, **Fabric Loader 0.19.3**, **Yarn mappings 1.21.11+build.6** (deliberate choice: it's the last version before Minecraft switched to official, non-obfuscated Mojang mappings, which had made work much more unstable on an earlier project targeting 26.2 — see the "Background" section below)
+- **Java 21** required (not 25, which was only needed for the earlier 26.2 version)
+- IntelliJ project at `~/Documents/Pianocraft_v2`
+- Mod ID: `pianocraft_v2`, package: `com.davide.pianocraft_v2` (main) and `com.davide.pianocraft_v2.client` (client-only)
+- Mixins are **enabled** in the project but not used for anything yet
+- The main file with all the logic is `Pianocraft_v2Client.java` (client entrypoint)
 
-## Mappatura note MIDI -> tasti (da config.py, per riferimento)
+## MIDI note -> key mapping (from config.py, for reference)
 ```
-Zona 1 (gameplay): 46=ESC, 48=Shift, 49=Q, 50=A, 51=W, 52=S, 53=D, 54=R, 55=Space, 56=E
+Zone 1 (gameplay): 46=ESC, 48=Shift, 49=Q, 50=A, 51=W, 52=S, 53=D, 54=R, 55=Space, 56=E
 Hotbar: 72=1, 74=2, 76=3, 77=4, 79=5, 81=6, 83=7, 84=8, 86=9
-Click mouse: 61=click sinistro, 63=click destro
-Movimento mouse/visuale (non sonorizzato, note 59/60/62/64/66/67): gestito solo dallo script Python, non dalla mod
+Mouse clicks: 61=left click, 63=right click
+Mouse/camera movement (not sonified, notes 59/60/62/64/66/67): handled only by the Python script, not by the mod
 ```
 
-## Cosa fa GIA' la mod (in `Pianocraft_v2Client.java`)
-- **Suoni Note Block**: ogni tasto mappato sopra suona un `BLOCK_NOTE_BLOCK_HARP` all'intonazione corrispondente. Tutte le note tranne quelle della hotbar restano sulla stessa ottava fissa (0-11) per coerenza; la hotbar invece usa una vera scala ascendente naturale (0-14) perché deve suonare "come una scala".
-- **Particelle nota**: spawnano davanti agli occhi del giocatore (non sopra la testa) solo su Shift, Spazio, hotbar 1-9, e i due click mouse — non su tutti i tasti, per non essere invasive.
-- **Timer interno**: conta i tick di gioco dall'inizio della sessione.
-- **Pannello obiettivi**: HUD sempre visibile in alto a sinistra con 5 righe in teoria dovrebbero esserci icona oggetto vanilla + testo + spunta verde ✔ quando completato, MA NE LA SPUNTA NE IL TESTO SI VEDONO, si vede solamente l'immagine vanilla (il testo non è nemmeno necessario volendo, l'importante è la spunta).
-- **I 5 obiettivi della challenge** (basati su advancement vanilla esistenti, ID confermati/corretti dove necessario):
-  - `minecraft:story/smelt_iron` → "Heavy Metal" (primo lingotto di ferro)
-  - `minecraft:adventure/kill_a_mob` → "Bis!" (primo mob ostile ucciso)
-  - `minecraft:adventure/ol_betsy` → "Perfect Timing" (bloccare un proiettile con lo scudo — **attenzione**: il nome del file forse è "ol_betsy", non "shield_block" come si potrebbe intuitivamente pensare)
-  - `minecraft:husbandry/tame_an_animal` → "Practice Partner" (addomesticare un animale)
-  - `minecraft:story/enter_the_nether` → "Breaking the Silence" (entrare nel Nether)
-- **Rilevamento completamento**: tramite `ClientAdvancementManager.Listener` (registrato UNA SOLA VOLTA per sessione, non ad ogni tick — bug corretto di recente, vedi "Problemi aperti")
-- **Al completamento di un obiettivo**: suono + messaggio in chat (`ChatHud.addMessage`)
-- **Alla vittoria (tutti e 5 completati)**: schermata "Winner! / Challenge completed in: / MM:SS", più un tentativo (non verificato al 100%) di richiamare la vera schermata dei titoli di coda di Minecraft (`CreditsScreen`, quella dell'Ender Dragon) per un effetto più "epico"
+## What the mod ALREADY does (in `Pianocraft_v2Client.java`)
+- **Note Block sounds**: every mapped key above plays a `BLOCK_NOTE_BLOCK_HARP` sound at the matching pitch. All notes except the hotbar's stay on the same fixed octave (0-11) for consistency; the hotbar instead uses a real ascending natural scale (0-14) because it needs to sound "like a scale".
+- **Note particles**: spawn in front of the player's eyes (not above the head), only on Shift, Space, hotbar 1-9, and the two mouse clicks — not on every key, to avoid being too invasive.
+- **Internal timer**: counts game ticks since the start of the session.
+- **Goal panel**: HUD always visible in the top-left, with 5 rows that in theory should show a vanilla item icon + text + a green ✔ checkmark when completed, BUT NEITHER THE CHECKMARK NOR THE TEXT ARE VISIBLE — only the vanilla image shows up (the text isn't strictly necessary if it comes to that, the important part is the checkmark).
+- **The challenge's 5 goals** (based on existing vanilla advancements, IDs confirmed/corrected where necessary):
+  - `minecraft:story/smelt_iron` → "Heavy Metal" (smelt your first iron ingot)
+  - `minecraft:adventure/kill_a_mob` → "Bis!" (kill your first hostile mob)
+  - `minecraft:adventure/ol_betsy` → "Perfect Timing" (block a projectile with a shield — **note**: the file's name is apparently "ol_betsy", not "shield_block" as you might intuitively assume)
+  - `minecraft:husbandry/tame_an_animal` → "Practice Partner" (tame an animal)
+  - `minecraft:story/enter_the_nether` → "Breaking the Silence" (enter the Nether)
+- **Completion detection**: via `ClientAdvancementManager.Listener` (registered ONCE per session, not on every tick — recently fixed bug, see "Open issues")
+- **On completing a goal**: sound + chat message (`ChatHud.addMessage`)
+- **On victory (all 5 completed)**: a "Winner! / Challenge completed in: / MM:SS" screen, plus an attempt (not 100% verified) to trigger Minecraft's real end-credits screen (`CreditsScreen`, the Ender Dragon one) for a more "epic" effect
 
-## PROBLEMI APERTI — è qui che serve continuare
-1. **Rilevamento advancement inaffidabile**: lo scudo ("Perfect Timing") non scatta mai, il lingotto di ferro a volte sì e a volte no, "Bis!" (uccidere un mob) ha funzionato in Creativa ma non in Sopravvivenza pura e anche gli altri in alcuni casi non hanno funzionato. Ho appena corretto un sospetto concreto: il codice registrava il `Listener` ad ogni tick (20 volte/secondo) invece che una sola volta per sessione — possibile causa di eventi persi. **Va verificato se questa correzione risolve il problema**, e se non basta, investigare oltre (possibilmente con log di debug più dettagliati, o verificando se il Listener va ri-registrato quando cambia mondo/si rientra).
-2. **`CreditsScreen`** per la schermata finale non è mai stato verificato a compilare — se dà errore, il costruttore/nome esatto va cercato (probabilmente in `net.minecraft.client.gui.screen.CreditsScreen`), oppure va rimosso mantenendo solo la schermata "Winner!" personalizzata (che invece è già collaudata e funzionante).
-3. **Non ancora implementato**: il timer visibile a schermo (esiste solo internamente, mai disegnato), il conto alla rovescia da 1 ora con morte automatica allo scadere, e la rotazione più frequente delle splash text (queste ultime due richiederebbero probabilmente un Mixin, dato che modificano comportamento di schermate vanilla esistenti — Titlescreen per le splash, nessuna specifica per il game-over-a-tempo che si può fare in modo diretto senza mixin).
+## OPEN ISSUES — this is where work needs to continue
+1. **Unreliable advancement detection**: the shield goal ("Perfect Timing") never triggers, the iron ingot one sometimes does and sometimes doesn't, "Bis!" (killing a mob) worked in Creative but not in pure Survival, and the others have also failed in some cases. I just fixed one concrete suspect: the code was registering the `Listener` on every tick (20 times/second) instead of once per session — a possible cause of missed events. **Needs verification whether this fix actually solves the problem**, and if not, investigate further (possibly with more detailed debug logging, or checking whether the Listener needs to be re-registered on world change/re-entry).
+2. **`CreditsScreen`** for the end screen has never been verified to actually compile — if it errors out, the exact constructor/class name needs to be looked up (probably in `net.minecraft.client.gui.screen.CreditsScreen`), or it should be removed and only the custom "Winner!" screen kept (which is already tested and working).
+3. **Not implemented yet**: an on-screen visible timer (currently only tracked internally, never rendered), a 1-hour countdown with automatic death when it runs out, and more frequent rotation of the splash text (the last two would probably require a Mixin, since they modify the behavior of existing vanilla screens — Titlescreen for the splash text; the timed game-over has no specific requirement and can likely be done directly without a mixin).
 
-## Storia/contesto utile
-Il progetto è partito su Minecraft 26.2 (versione fresca, senza offuscamento, con moltissime API completamente ristrutturate rispetto a quelle note) e lì il lavoro è stato durissimo per continue incertezze sui nomi delle classi. Si è deciso di passare a 1.21.11 (ultima versione "classica" con Yarn) proprio per avere più terreno solido. Se durante il lavoro emergono dubbi sui nomi esatti delle API, il metodo più efficace si è dimostrato: aprire la classe in questione in IntelliJ (Cmd+O), leggere il codice decompilato reale, oppure usare l'autocompletamento per vedere i metodi realmente disponibili — molto più affidabile che tirare a indovinare.
+## Useful background
+The project started on Minecraft 26.2 (a fresh version, unobfuscated, with a huge number of APIs completely restructured compared to the well-known ones), and work there was very hard due to constant uncertainty about class names. The decision was made to move to 1.21.11 (the last "classic" version with Yarn) specifically to have more solid ground. If doubts about exact API names come up during work, the most effective method has proven to be: open the class in question in IntelliJ (Cmd+O), read the actual decompiled code, or use autocomplete to see the methods that are actually available — much more reliable than guessing.
 
-Ora il tuo obbiettivo è risolvere questi problemi e ottimizzare al meglio il codice, eliminando parti inutili, spazzatura e renderlo meno pesante e meglio ottimizzato.
-Nota: dovrò utilizzare Modrinth come louncher
-Nota2: utilizzo un MacBook Air M3
+The current goal is to fix these issues and optimize the code as much as possible, removing unnecessary parts and clutter, and making it lighter and better optimized.
+Note: I'll need to use Modrinth as the launcher.
+Note 2: I'm using a MacBook Air M3.
