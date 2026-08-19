@@ -46,10 +46,10 @@ import java.util.UUID;
 public class Pianocraft_v2Client implements ClientModInitializer {
 
     // ============================================================
-    // MAPPATURA NOTE (identica a config.py)
+    // NOTE MAPPING (identical to config.py)
     // ============================================================
 
-    // Tasto GLFW -> nota MIDI (zona 1 + hotbar di config.py).
+    // GLFW key -> MIDI note (zone 1 + hotbar from config.py).
     private static final Map<Integer, Integer> KEY_TO_NOTE = new HashMap<>();
     static {
         KEY_TO_NOTE.put(GLFW.GLFW_KEY_ESCAPE, 46);
@@ -79,12 +79,12 @@ public class Pianocraft_v2Client implements ClientModInitializer {
         MOUSE_BUTTON_TO_NOTE.put(GLFW.GLFW_MOUSE_BUTTON_RIGHT, 63);
     }
 
-    // Note MIDI della hotbar: qui vogliamo una vera scala ascendente
-    // naturale, non la stessa classe di nota ripetuta - eccezione
-    // rispetto al resto, che sta sempre sulla stessa ottava fissa.
+    // Hotbar MIDI notes: here we want a real ascending natural scale,
+    // not the same note class repeated - an exception compared to
+    // everything else, which always stays on the same fixed octave.
     private static final Set<Integer> HOTBAR_NOTES = Set.of(72, 74, 76, 77, 79, 81, 83, 84, 86);
 
-    // Tasti da tastiera che generano anche la particella (oltre al suono).
+    // Keyboard keys that also spawn a particle (in addition to the sound).
     private static final Set<Integer> KEYS_WITH_PARTICLE = Set.of(
             GLFW.GLFW_KEY_LEFT_SHIFT,
             GLFW.GLFW_KEY_SPACE,
@@ -97,14 +97,14 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     private final Map<Integer, Boolean> previousMouseState = new HashMap<>();
 
     // ============================================================
-    // TIMER / SCHERMATA FINALE
+    // TIMER / END SCREEN
     // ============================================================
 
-    // Conto alla rovescia: 59:59 (min:sec), come richiesto.
+    // Countdown: 59:59 (min:sec), as requested.
     private static final int COUNTDOWN_TOTAL_TICKS = (59 * 60 + 59) * 20;
-    // Piccola pausa prima di mostrare la schermata finale, per non farla
-    // scattare di scatto nello stesso istante dell'ultimo obiettivo.
-    private static final int WIN_SCREEN_DELAY_TICKS = 10; // 0.5 secondi
+    // Small delay before showing the end screen, so it doesn't pop up
+    // abruptly at the exact instant the last goal is completed.
+    private static final int WIN_SCREEN_DELAY_TICKS = 10; // 0.5 seconds
 
     private boolean timerRunning = false;
     private boolean challengeWon = false;
@@ -117,7 +117,7 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     private int winScreenDelayRemaining = 0;
 
     // ============================================================
-    // OBIETTIVI DELLA CHALLENGE
+    // CHALLENGE GOALS
     // ============================================================
 
     private static class ChallengeGoal {
@@ -141,14 +141,14 @@ public class Pianocraft_v2Client implements ClientModInitializer {
             new ChallengeGoal("minecraft:story/enter_the_nether", "Breaking the Silence", Items.OBSIDIAN)
     );
 
-    // Ascoltatore degli avanzamenti: il gioco ci avvisa quando il
-    // progresso cambia, invece di controllare continuamente.
-    // NOTA - PUNTO PIU' A RISCHIO DI TUTTO IL FILE: la forma esatta di
-    // questa interfaccia (nomi dei 7 metodi richiesti) potrebbe non
-    // essere esattamente questa. Se non compila, stessa tecnica usata
-    // con successo l'ultima volta: apri la classe ClientAdvancementManager
-    // (Cmd+O), guarda il codice decompilato dell'interfaccia "Listener"
-    // e correggiamo i nomi.
+    // Advancement listener: the game notifies us when progress changes,
+    // instead of us having to poll continuously.
+    // NOTE - RISKIEST SPOT IN THE WHOLE FILE: the exact shape of this
+    // interface (the names of the 7 required methods) might not be
+    // exactly this. If it doesn't compile, same technique that worked
+    // last time: open the ClientAdvancementManager class (Cmd+O), look
+    // at the decompiled code of the "Listener" interface, and fix the
+    // names accordingly.
     private final ClientAdvancementManager.Listener advancementListener = new ClientAdvancementManager.Listener() {
         @Override
         public void setProgress(PlacedAdvancement placedAdvancement, AdvancementProgress progress) {
@@ -181,43 +181,42 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     };
 
     // ============================================================
-    // INIZIALIZZAZIONE
+    // INITIALIZATION
     // ============================================================
 
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndTick);
 
-        // La mod viene creata una volta sola all'avvio del gioco, non ad
-        // ogni mondo: senza questo, timer e obiettivi di un mondo
-        // precedente restavano "vivi" anche entrando in un mondo nuovo
-        // nella stessa sessione di gioco. Il progresso del timer viene
-        // salvato in un file dentro la cartella di salvataggio del mondo
-        // stesso, cosi' rientrando nello STESSO mondo si riprende da dove
-        // si era rimasti, mentre un mondo diverso (o mai giocato) parte
-        // pulito da 59:59 (nessun file salvato per quel mondo).
+        // The mod is created only once when the game starts, not once per
+        // world: without this, the timer and goals from a previous world
+        // stayed "alive" even after entering a new world in the same game
+        // session. Timer progress is saved to a file inside the world's
+        // own save folder, so re-entering the SAME world resumes where it
+        // left off, while a different (or never-played) world starts
+        // clean at 59:59 (no saved file for that world).
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> loadOrResetChallengeState(client));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> saveChallengeState(client));
 
-        // Comando client di debug per i test: /pianocraft_settimer <secondi>
-        // porta il countdown a quanti secondi rimanenti vuoi, cosi' non
-        // serve aspettare 59:59 per testare la morte a tempo scaduto. Non
-        // tocca il server, non richiede i cheat attivi: e' solo un campo
-        // interno della mod.
+        // Debug client command for testing: /pianocraft_settimer <seconds>
+        // sets the countdown to however many seconds remaining you want,
+        // so there's no need to wait for 59:59 to test the time-out death.
+        // Doesn't touch the server, doesn't require cheats enabled: it's
+        // purely an internal field of the mod.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(ClientCommandManager.literal("pianocraft_settimer")
-                    .then(ClientCommandManager.argument("secondiRimanenti", IntegerArgumentType.integer(0))
+                    .then(ClientCommandManager.argument("secondsRemaining", IntegerArgumentType.integer(0))
                             .executes(context -> {
-                                int secondiRimanenti = IntegerArgumentType.getInteger(context, "secondiRimanenti");
-                                elapsedTicks = Math.max(0, COUNTDOWN_TOTAL_TICKS - secondiRimanenti * 20);
+                                int secondsRemaining = IntegerArgumentType.getInteger(context, "secondsRemaining");
+                                elapsedTicks = Math.max(0, COUNTDOWN_TOTAL_TICKS - secondsRemaining * 20);
                                 context.getSource().sendFeedback(
-                                        Text.literal("[PianoCraft] Timer impostato a " + secondiRimanenti + "s rimanenti"));
+                                        Text.literal("[PianoCraft] Timer set to " + secondsRemaining + "s remaining"));
                                 return 1;
                             })));
         });
 
-        // Pannello obiettivi, sempre visibile in alto a destra (a sinistra
-        // ci sta la webcam durante le live).
+        // Goal panel, always visible in the top-right corner (the webcam
+        // overlay sits on the left during livestreams).
         HudRenderCallback.EVENT.register((context, tickDelta) -> {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.textRenderer == null || client.player == null) {
@@ -246,7 +245,7 @@ public class Pianocraft_v2Client implements ClientModInitializer {
             }
         });
 
-        // Conto alla rovescia, sempre visibile in alto al centro.
+        // Countdown, always visible top-center.
         HudRenderCallback.EVENT.register((context, tickDelta) -> {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.textRenderer == null || client.player == null || challengeWon) {
@@ -267,7 +266,7 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     }
 
     // ============================================================
-    // TICK PRINCIPALE
+    // MAIN TICK
     // ============================================================
 
     private void onEndTick(MinecraftClient client) {
@@ -303,26 +302,24 @@ public class Pianocraft_v2Client implements ClientModInitializer {
         registerAdvancementListener(client);
         showWinScreenIfNeeded(client);
 
-        // Salvataggio periodico di sicurezza (ogni 5 secondi): il
-        // salvataggio "vero" avviene all'uscita dal mondo (DISCONNECT),
-        // questo serve solo a non perdere troppo progresso in caso di
-        // crash improvviso.
+        // Periodic safety save (every 5 seconds): the "real" save happens
+        // when leaving the world (DISCONNECT), this is just to avoid
+        // losing too much progress in case of a sudden crash.
         if (timerRunning && elapsedTicks % 100 == 0) {
             saveChallengeState(client);
         }
     }
 
-    // Apre la schermata finale al tick successivo al completamento
-    // dell'ultimo obiettivo, invece che direttamente dentro
-    // onGoalCompleted(). Quel metodo viene chiamato da dentro
-    // setListener() dell'advancement handler mentre sta ancora
-    // "riproducendo" lo stato di tutti gli obiettivi al listener: aprire
-    // una Screen da li' dentro (soprattutto ora che ci ri-registriamo al
-    // listener anche alla chiusura di qualunque schermata) rischiava di
-    // rientrare nello stesso ciclo e riaprire la schermata in loop, con
-    // conseguente schermo bloccato/opaco senza testo. Aprendola qui,
-    // fuori da quello stack e con una guardia che scatta una sola volta,
-    // il problema sparisce.
+    // Opens the end screen on the tick after the last goal is completed,
+    // instead of directly inside onGoalCompleted(). That method gets
+    // called from inside the advancement handler's setListener() while
+    // it's still "replaying" the state of every goal to the listener:
+    // opening a Screen from in there (especially now that we re-register
+    // the listener whenever any screen closes) risked re-entering the
+    // same cycle and reopening the screen in a loop, resulting in a
+    // stuck/opaque screen with no text. Opening it here, outside that
+    // stack and behind a guard that only fires once, makes the problem
+    // go away.
     private void showWinScreenIfNeeded(MinecraftClient client) {
         if (!challengeWon || winScreenShown) {
             return;
@@ -336,17 +333,17 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     }
 
     // ============================================================
-    // SUONI / PARTICELLE NOTE
+    // NOTE SOUNDS / PARTICLES
     // ============================================================
 
     private void playPianoNote(MinecraftClient client, int midiNote, boolean spawnParticle) {
         int step;
         if (HOTBAR_NOTES.contains(midiNote)) {
-            // Eccezione hotbar: scala ascendente naturale (0-14), non la
-            // stessa classe di nota ripetuta.
+            // Hotbar exception: ascending natural scale (0-14), not the
+            // same note class repeated.
             step = midiNote - 72;
         } else {
-            // Tutto il resto: sempre la stessa ottava fissa (0-11).
+            // Everything else: always the same fixed octave (0-11).
             step = ((midiNote - 54) % 12 + 12) % 12;
         }
 
@@ -370,7 +367,7 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     }
 
     // ============================================================
-    // TIMER / RILEVAMENTO NETHER
+    // TIMER / NETHER DETECTION
     // ============================================================
 
     private void tickRunTimer(MinecraftClient client) {
@@ -382,9 +379,9 @@ public class Pianocraft_v2Client implements ClientModInitializer {
             timerRunning = true;
         }
 
-        // client.isPaused() e' vero col menu di pausa aperto (ESC) o con
-        // "Pausa quando la finestra perde il focus" - in entrambi i casi
-        // il countdown non deve avanzare.
+        // client.isPaused() is true both with the pause menu open (ESC) and
+        // with "Pause on lost focus" - in either case the countdown must
+        // not advance.
         if (timerRunning && !challengeWon && !deathTriggered && !client.isPaused()) {
             elapsedTicks++;
             if (elapsedTicks >= COUNTDOWN_TOTAL_TICKS) {
@@ -395,12 +392,12 @@ public class Pianocraft_v2Client implements ClientModInitializer {
         }
     }
 
-    // Il countdown scade: uccide il giocatore per davvero. La mod ha solo
-    // un entrypoint client, quindi non possiamo applicare danno
-    // direttamente (verrebbe corretto dal server al tick successivo) - ci
-    // agganciamo al server integrato locale (disponibile in singleplayer)
-    // e usiamo il suo executor per farlo in modo thread-safe, esattamente
-    // come fa il comando vanilla /kill.
+    // The countdown runs out: actually kills the player. The mod only has
+    // a client entrypoint, so we can't apply damage directly (it would get
+    // corrected back by the server on the next tick) - we hook into the
+    // local integrated server (available in singleplayer) and use its
+    // executor to do it thread-safely, exactly like the vanilla /kill
+    // command does.
     private void killPlayerInstantly(MinecraftClient client) {
         IntegratedServer server = client.getServer();
         if (server == null || client.player == null) {
@@ -415,9 +412,8 @@ public class Pianocraft_v2Client implements ClientModInitializer {
         });
     }
 
-    // Azzera tutto lo stato della challenge - usato quando non c'e' nessun
-    // salvataggio precedente per il mondo (mondo nuovo o mai giocato con
-    // la challenge attiva).
+    // Resets all challenge state - used when there's no previous save for
+    // the world (new world, or never played with the challenge active).
     private void resetChallengeState() {
         elapsedTicks = 0;
         finalElapsedTicks = 0;
@@ -433,25 +429,25 @@ public class Pianocraft_v2Client implements ClientModInitializer {
         }
     }
 
-    // File dentro la cartella di salvataggio del mondo stesso (non nella
-    // cartella della mod): cosi' il progresso segue il mondo, non la
-    // sessione di gioco. Solo il countdown va salvato/ripristinato - il
-    // completamento dei 5 obiettivi si ricava gia' da solo dal vero
-    // avanzamento di Minecraft (persistito da Minecraft stesso), tramite
-    // il replay del Listener ad ogni ingresso nel mondo.
+    // File inside the world's own save folder (not the mod's folder): this
+    // way progress follows the world, not the game session. Only the
+    // countdown needs to be saved/restored - completion of the 5 goals is
+    // already derived on its own from Minecraft's real advancement data
+    // (persisted by Minecraft itself), via the Listener replay on every
+    // world entry.
     private static final String CHALLENGE_STATE_FILENAME = "pianocraft_challenge.properties";
 
     private Path getChallengeStateFile(MinecraftClient client) {
         IntegratedServer server = client.getServer();
         if (server == null) {
-            return null; // niente mondo integrato (es. multiplayer): nessuna persistenza possibile
+            return null; // no integrated world (e.g. multiplayer): no persistence possible
         }
         return server.getSavePath(WorldSavePath.ROOT).resolve(CHALLENGE_STATE_FILENAME);
     }
 
-    // Chiamato ad ogni ingresso in un mondo: carica il progresso salvato
-    // per QUEL mondo se esiste, altrimenti riparte pulito (mondo nuovo o
-    // mai giocato).
+    // Called on every world entry: loads the saved progress for THAT
+    // world if it exists, otherwise starts clean (new world, or never
+    // played).
     private void loadOrResetChallengeState(MinecraftClient client) {
         Path file = getChallengeStateFile(client);
         if (file == null || !Files.exists(file)) {
@@ -466,12 +462,12 @@ public class Pianocraft_v2Client implements ClientModInitializer {
             challengeWon = Boolean.parseBoolean(props.getProperty("challengeWon", "false"));
             winScreenShown = Boolean.parseBoolean(props.getProperty("winScreenShown", "false"));
             deathTriggered = Boolean.parseBoolean(props.getProperty("deathTriggered", "false"));
-            timerRunning = false; // riparte da solo al prossimo tick, se serve
+            timerRunning = false; // restarts on its own on the next tick, if needed
             winScreenDelayRemaining = 0;
             listenerRegistered = false;
             screenWasOpen = false;
             for (ChallengeGoal goal : challengeGoals) {
-                goal.completed = false; // ripristinati dal replay reale degli advancement
+                goal.completed = false; // restored from the real advancement replay
             }
         } catch (IOException | NumberFormatException e) {
             resetChallengeState();
@@ -490,15 +486,15 @@ public class Pianocraft_v2Client implements ClientModInitializer {
         props.setProperty("winScreenShown", String.valueOf(winScreenShown));
         props.setProperty("deathTriggered", String.valueOf(deathTriggered));
         try (OutputStream out = Files.newOutputStream(file)) {
-            props.store(out, "PianoCraft challenge state - non modificare a mano");
+            props.store(out, "PianoCraft challenge state - do not edit by hand");
         } catch (IOException e) {
-            // salvataggio best-effort: se fallisce si riprova al prossimo giro
+            // best-effort save: if it fails, we retry on the next round
         }
     }
 
-    // Chiamato quando l'ultimo dei 5 obiettivi viene completato. Segna
-    // solo lo stato: l'apertura vera e propria della schermata avviene
-    // al tick successivo, vedi showWinScreenIfNeeded().
+    // Called when the last of the 5 goals is completed. Only marks the
+    // state: the screen itself is actually opened on the next tick, see
+    // showWinScreenIfNeeded().
     private void triggerWin() {
         challengeWon = true;
         timerRunning = false;
@@ -507,14 +503,14 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     }
 
     // ============================================================
-    // SCHERMATA FINALE
+    // END SCREEN
     // ============================================================
 
     private static class ChallengeCompleteScreen extends Screen {
-        // Stesso sfondo "End Poem" vanilla e stesso logo "PIANOCRAFT" usato
-        // nel resource pack per il menu principale - immagini fisse invece
-        // di affidarci al rendering in-game, per evitare le complicazioni
-        // viste con lo sfondo scuro trasparente.
+        // Same vanilla "End Poem" background and same "PIANOCRAFT" logo
+        // used in the resource pack for the main menu - static images
+        // instead of relying on in-game rendering, to avoid the
+        // complications seen with the dark transparent background.
         private static final Identifier BACKGROUND_TEXTURE =
                 Identifier.of("pianocraft_v2", "textures/gui/win_background.png");
         private static final int BACKGROUND_TEXTURE_WIDTH = 854;
@@ -560,11 +556,11 @@ public class Pianocraft_v2Client implements ClientModInitializer {
                     0xFFFFFFFF);
             y += titleHeight + 20;
 
-            // Palette ispirata all'End Poem: verde per le frasi "chiave",
-            // ciano per il resto. drawText (non drawCenteredTextWithShadow,
-            // mai testato con successo in questa schermata) con centratura
-            // manuale, stesso identico metodo gia' collaudato nel pannello
-            // obiettivi.
+            // Palette inspired by the End Poem: green for "key" phrases,
+            // cyan for the rest. drawText (not drawCenteredTextWithShadow,
+            // never successfully tested on this screen) with manual
+            // centering, the exact same method already proven in the
+            // goal panel.
             y = drawCentered(context, "Challenge Complete!", centerX, y, 0xFF55FF55);
             y = drawCentered(context, "Final Time:", centerX, y + 6, 0xFF55DFFF);
             y = drawCentered(context, timeText, centerX, y + 2, 0xFF55FF55);
@@ -584,25 +580,25 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     }
 
     // ============================================================
-    // OBIETTIVI DELLA CHALLENGE
+    // CHALLENGE GOALS
     // ============================================================
 
     private void registerAdvancementListener(MinecraftClient client) {
         if (client.player == null || client.player.networkHandler == null) {
-            listenerRegistered = false; // niente mondo/connessione: al prossimo giocatore reale ci registriamo di nuovo
+            listenerRegistered = false; // no world/connection: we register again on the next real player
             screenWasOpen = false;
             return;
         }
 
-        // La schermata vanilla degli Advancement (di solito tasto L) si
-        // registra come Listener al posto nostro quando si apre, e alla
-        // chiusura richiama setListener(null) senza mai ripristinare il
-        // nostro: da quel momento in poi non riceveremmo più nessun evento
-        // per il resto della sessione. Rilevando la transizione "schermata
-        // aperta -> chiusa" ci ri-registriamo appena si chiude una qualsiasi
-        // schermata, così ci riprendiamo il listener anche se ce lo hanno
-        // rubato, e recuperiamo anche il progresso di eventuali obiettivi
-        // completati nel frattempo (setListener replica lo stato attuale).
+        // The vanilla Advancements screen (usually the L key) registers
+        // itself as the Listener in our place when it opens, and calls
+        // setListener(null) on close without ever restoring ours: from
+        // that point on we'd receive no more events for the rest of the
+        // session. By detecting the "screen open -> closed" transition we
+        // re-register ourselves as soon as any screen closes, so we get
+        // the listener back even if it was taken from us, and we also
+        // recover progress for any goals completed in the meantime
+        // (setListener replays the current state).
         boolean screenOpenNow = client.currentScreen != null;
         boolean screenJustClosed = screenWasOpen && !screenOpenNow;
         screenWasOpen = screenOpenNow;
@@ -615,11 +611,11 @@ public class Pianocraft_v2Client implements ClientModInitializer {
     }
 
     private void handleAdvancementProgress(PlacedAdvancement advancement, AdvancementProgress progress) {
-        // Log di debug: stampa in console OGNI progresso di advancement
-        // ricevuto dal gioco, completato o no. Serve a capire se il
-        // Listener funziona affatto e se gli ID che confrontiamo
-        // combaciano davvero con quelli reali - guarda la console dopo
-        // aver completato un obiettivo e mandami cosa stampa.
+        // Debug log: prints EVERY advancement progress event received from
+        // the game to the console, completed or not. Useful to check
+        // whether the Listener works at all and whether the IDs we
+        // compare against actually match the real ones - check the
+        // console after completing a goal and see what it prints.
         if (advancement != null) {
             System.out.println("[PianoCraft DEBUG] advancement=" + advancement.getAdvancementEntry().id()
                     + " done=" + (progress != null && progress.isDone()));
@@ -645,7 +641,7 @@ public class Pianocraft_v2Client implements ClientModInitializer {
         client.player.playSound(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.0F, 1.0F);
         if (client.inGameHud != null) {
             client.inGameHud.getChatHud().addMessage(
-                    Text.literal("✔ Obiettivo completato: " + goal.label).formatted(Formatting.GREEN)
+                    Text.literal("✔ Goal complete: " + goal.label).formatted(Formatting.GREEN)
             );
         }
 
