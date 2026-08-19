@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "pianocraft_v2",
+  "version": "${version}",
+  "name": "PianoCraft",
+  "description": "",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/pianocraft_v2/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-datagen": [
+      "com.davide.pianocraft_v2.client.Pianocraft_v2DataGenerator"
+    ],
+    "client": [
+      "com.davide.pianocraft_v2.client.Pianocraft_v2Client"
+    ],
+    "main": [
+      "com.davide.pianocraft_v2.Pianocraft_v2"
+    ]
+  },
+  "mixins": [
+    "pianocraft_v2.mixins.json",
+    {
+      "config": "pianocraft_v2.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
