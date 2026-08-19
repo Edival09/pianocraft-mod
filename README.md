@@ -15,7 +15,7 @@ Pensata per essere giocata insieme a **[pianocraft-controller](https://github.co
   - Practice Partner — addomesticare un animale
   - Breaking the Silence — entrare nel Nether
 - **Timer** della sessione e **schermata di vittoria** al completamento di tutti e 5 gli obiettivi.
-- **Resource pack incluso** ([`resourcepack/PianoCraft-ResourcePack.zip`](resourcepack/PianoCraft-ResourcePack.zip)): logo, musica del menu, splash text e panorama del titolo personalizzati.
+- **Resource pack incluso** ([`resourcepack/PianoCraft-ResourcePack.zip`](resourcepack/PianoCraft-ResourcePack.zip)): logo, splash text e panorama del titolo personalizzati, oltre a una **colonna sonora del menu originale, composta da me** appositamente per questo progetto.
 
 ## Requisiti
 
